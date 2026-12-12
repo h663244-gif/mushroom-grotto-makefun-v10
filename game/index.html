@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mushroom Grotto — light the glow-caps, find the exit</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    background: #14091f;
+    color: #f6eefc;
+    font-family: "Trebuchet MS", Verdana, sans-serif;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 6px 16px;
+    background: #221033;
+    border-bottom: 3px solid #a8ff6e;
+    flex: 0 0 auto;
+  }
+  .brand { min-width: 188px; }
+  .brand h1 { margin: 0; font-size: 21px; letter-spacing: 1.5px; color: #a8ff6e; line-height: 1; }
+  .brand p { margin: 2px 0 0; font-size: 11px; color: #c4aede; letter-spacing: 0.5px; }
+  .hud { display: flex; gap: 7px; flex: 1; justify-content: center; flex-wrap: nowrap; }
+  .stat {
+    background: #14091f;
+    border: 1px solid #5b3a86;
+    border-radius: 10px;
+    padding: 3px 8px;
+    text-align: center;
+    min-width: 82px;
+  }
+  .stat .label { display: block; font-size: 9px; letter-spacing: 1px; color: #c4aede; }
+  .stat .value { display: block; font-size: 18px; font-weight: bold; color: #ffffff; line-height: 1.15; }
+  .stat.hot .value { color: #ff7ab8; }
+  .stat.exit-stat .value { color: #7dfcd0; }
+  main { display: flex; gap: 10px; padding: 8px 16px; flex: 1 1 auto; min-height: 0; }
+  #stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    background: #0d0516;
+    border: 2px solid #5b3a86;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  #maze-canvas { display: block; cursor: pointer; }
+  #pause-badge {
+    display: none;
+    position: absolute;
+    top: 10px; right: 12px;
+    background: #a8ff6e; color: #14091f;
+    font-weight: bold; padding: 4px 12px; border-radius: 999px; font-size: 13px;
+  }
+  aside {
+    flex: 0 0 288px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+  }
+  .panel {
+    background: #221033;
+    border: 1px solid #5b3a86;
+    border-radius: 12px;
+    padding: 6px 10px;
+  }
+  .panel h2 { margin: 0 0 4px; font-size: 13px; letter-spacing: 1.2px; color: #a8ff6e; }
+  .panel p { margin: 3px 0; font-size: 13px; line-height: 1.4; color: #f6eefc; }
+  .panel .dim { color: #c4aede; font-size: 12px; }
+  #minimap-box { width: 210px; margin: 0 auto; }
+  #minimap-canvas { display: block; width: 100%; border-radius: 8px; border: 1px solid #5b3a86; }
+  .buttons { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px; }
+  button {
+    font-family: inherit;
+    font-size: 12px; font-weight: bold;
+    padding: 8px 4px;
+    border-radius: 10px;
+    border: 2px solid #a8ff6e;
+    background: #a8ff6e; color: #14091f;
+    cursor: pointer;
+  }
+  button.secondary { background: #14091f; color: #f6eefc; border-color: #5b3a86; }
+  button:hover { filter: brightness(1.08); }
+  .legend { font-size: 12px; line-height: 1.7; color: #f6eefc; }
+  .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: middle; margin-right: 5px; }
+  footer {
+    flex: 0 0 auto;
+    padding: 2px 16px 3px;
+    font-size: 11px;
+    color: #c4aede;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  footer b { color: #f6eefc; }
+  #overlay, #start-screen {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: rgba(20, 9, 31, 0.88);
+    z-index: 5;
+    padding: 24px;
+  }
+  #overlay h2, #start-screen h2 { margin: 0 0 10px; font-size: 38px; letter-spacing: 2px; color: #a8ff6e; }
+  #overlay p, #start-screen p { margin: 6px 0; font-size: 17px; line-height: 1.5; max-width: 560px; }
+  #overlay button, #start-screen button { margin-top: 16px; padding: 12px 26px; font-size: 17px; }
+  #start-screen { position: fixed; display: flex; }
+  #start-screen .grotto { font-size: 52px; line-height: 1; }
+  kbd {
+    background: #14091f; border: 1px solid #5b3a86; border-bottom-width: 3px;
+    border-radius: 6px; padding: 1px 7px; font-family: inherit; font-size: 12px;
+  }
+  @media (max-width: 900px) {
+    body { overflow: auto; height: auto; }
+    main { flex-direction: column; }
+    aside { flex-basis: auto; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>🍄 MUSHROOM GROTTO</h1>
+    <p>Light the glow-caps. Gather the spores. Find the way out.</p>
+  </div>
+  <div class="hud" aria-label="Run status">
+    <div class="stat"><span class="label">LEVEL</span><span class="value" id="hud-level">LEVEL 1 / 6</span></div>
+    <div class="stat hot"><span class="label">⏱ TIME</span><span class="value" id="hud-time">00:00</span></div>
+    <div class="stat"><span class="label">👣 MOVES</span><span class="value" id="hud-moves">0</span></div>
+    <div class="stat"><span class="label">✦ GLOW-SPORES</span><span class="value" id="hud-spores">0/3</span></div>
+    <div class="stat"><span class="label">🍄 VITALITY</span><span class="value" id="hud-vitality">●●●●</span></div>
+    <div class="stat exit-stat"><span class="label">🗺 MAP FOUND</span><span class="value" id="hud-map">0%</span></div>
+    <div class="stat"><span class="label">STATUS</span><span class="value" id="hud-status">EXIT SEALED</span></div>
+  </div>
+</header>
+<main>
+  <div id="stage">
+    <canvas id="maze-canvas" width="840" height="560"></canvas>
+    <div id="pause-badge">PAUSED — press P</div>
+    <div id="overlay">
+      <h2 id="overlay-title">GROTTO ESCAPED!</h2>
+      <p id="overlay-body"></p>
+      <button id="overlay-button" type="button">NEXT GROTTO →</button>
+    </div>
+  </div>
+  <aside>
+    <div class="panel">
+      <h2>🗺 LIVE MAP — FILLS AS YOU EXPLORE</h2>
+      <div id="minimap-box"><canvas id="minimap-canvas" width="232" height="232"></canvas></div>
+      <p class="dim">Dark = unknown. Walk to reveal it. A lit glow-cap reveals its patch forever.</p>
+    </div>
+    <div class="panel">
+      <h2>YOUR QUEST</h2>
+      <p id="level-note">Level 1: Learn the grotto.</p>
+      <p id="spore-legend">Glow-spores needed to open the exit: 3</p>
+      <p class="legend">
+        <span class="dot" style="background:#7dfcd0"></span>Glowing EXIT — sealed until all spores are gathered<br>
+        <span class="dot" style="background:#a8ff6e"></span>Glow-spores open the exit<br>
+        <span class="dot" style="background:#ffd23f"></span>Glow-caps light up and reveal the map<br>
+        <span class="dot" style="background:#ff9e5e"></span>Bounce-shrooms launch you 2 tiles<br>
+        <span class="dot" style="background:#c084fc"></span>Spore clouds reverse controls — mind the halo!
+      </p>
+    </div>
+    <div class="buttons">
+      <button id="btn-new" type="button">🎲 NEW GROTTO</button>
+      <button id="btn-hint" type="button">💡 HINT (+5s)</button>
+      <button id="btn-restart" type="button">↺ RESTART</button>
+      <button id="btn-pause" type="button" class="secondary">⏸ PAUSE (P)</button>
+      <button id="btn-sound" type="button" class="secondary">SOUND: ON</button>
+      <button id="btn-start" type="button" class="secondary" style="display:none">START</button>
+    </div>
+  </aside>
+</main>
+<footer>
+  Move: <b><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></b> or <b><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></b> · Click a square to walk there · <b><kbd>R</kbd></b> Restart · <b><kbd>H</kbd></b> Hint · <b><kbd>P</kbd></b> Pause · <b><kbd>N</kbd></b> New grotto
+</footer>
+<div id="start-screen">
+  <div class="grotto">🍄</div>
+  <h2>MUSHROOM GROTTO</h2>
+  <p>Deep underground, giant mushrooms glow in the dark. Gather every glow-spore, light the glow-caps to reveal the map, ride the bounce-shrooms — and beware the drifting spore clouds that reverse your controls.</p>
+  <p>Your map fills in only where you have walked or a glow-cap has lit. Your time and moves are counted from your first step.</p>
+  <button id="btn-start2" type="button">ENTER THE GROTTO — PLAY</button>
+  <p class="dim" style="color:#c4aede">Arrows / WASD to move · click a square to walk there · R restart · H hint · P pause</p>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
